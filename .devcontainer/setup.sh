@@ -27,44 +27,8 @@ try() {
 CKAN_MCP_BASE_URL="${CKAN_MCP_BASE_URL:-https://ckan-mcp-worker.kzkski.workers.dev}"
 CKAN_MCP_REMOTE_URL="${CKAN_MCP_BASE_URL%/}/mcp"
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-
-# 作品提出の基準（Codespace 作成時点のコミット）を .git/submit-base に記録する。
-# submit.sh は、ここに記録したコミット以降に追加されたファイルを提出対象にする。
-#   - Rebuild Container では postCreateCommand が再実行されるが、/workspaces 配下（.git を含む）は残る。
-#     最初の記録を保つため、すでに記録があれば上書きしない。
-#   - git リポジトリでない・コミットがないなどで記録できなくても、setup 全体は止めない（常に 0 を返す）。
-record_submit_base() {
-  local root="${1:-.}" git_dir sha
-  git_dir="$(git -C "${root}" rev-parse --absolute-git-dir 2>/dev/null)" || {
-    detail "Not a git repository; skipped recording the submit base." \
-      "git リポジトリではないため、提出の基準の記録をスキップしました。"
-    return 0
-  }
-  if [ -s "${git_dir}/submit-base" ]; then
-    detail "Submit base already recorded (kept as is): $(head -n 1 "${git_dir}/submit-base")" \
-      "提出の基準は記録済みです（上書きしません）: $(head -n 1 "${git_dir}/submit-base")"
-    return 0
-  fi
-  sha="$(git -C "${root}" rev-parse --verify -q 'HEAD^{commit}' 2>/dev/null)" || {
-    detail "No commit found; skipped recording the submit base." \
-      "コミットがないため、提出の基準の記録をスキップしました。"
-    return 0
-  }
-  if { printf '%s\n' "${sha}" > "${git_dir}/submit-base"; } 2>/dev/null; then
-    detail "Recorded the submit base: ${sha}" "提出の基準を記録しました: ${sha}"
-  else
-    detail "WARN: could not write ${git_dir}/submit-base" \
-      "警告: ${git_dir}/submit-base に書き込めませんでした"
-  fi
-  return 0
-}
-
 echo "Starting devcontainer setup ($(date -u '+%Y-%m-%d %H:%M:%S UTC'))..."
 echo "devcontainer セットアップを開始します ($(date -u '+%Y-%m-%d %H:%M:%S UTC'))..."
-
-# 後続のインストールが失敗しても記録が残るよう、最初に行う
-record_submit_base "${REPO_ROOT}" || true
 
 log "Installing OpenCode..." "OpenCode をインストール中..."
 
@@ -165,23 +129,6 @@ cat > "${HOME}/.config/opencode/opencode.json" <<EOF
 EOF
 detail "OpenCode config written." "OpenCode 設定の書き込みが完了しました。"
 
-log "Registering submit alias..." "submit エイリアスを登録中..."
-# 作品提出は opencode の /submit が基本。opencode が不調のときの予備として、ターミナルから `submit` でも提出できるようにする
-SUBMIT_SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/submit.sh"
-chmod +x "${SUBMIT_SCRIPT}" 2>/dev/null || true
-SUBMIT_ALIAS="alias submit='bash ${SUBMIT_SCRIPT}'"
-for rc in "${HOME}/.bashrc" "${HOME}/.zshrc"; do
-  # .zshrc は zsh が入っている場合のみ追記する
-  if [ "${rc}" = "${HOME}/.zshrc" ] && ! command -v zsh >/dev/null 2>&1; then
-    continue
-  fi
-  touch "${rc}"
-  if ! grep -q "^alias submit=" "${rc}"; then
-    echo "${SUBMIT_ALIAS}" >> "${rc}"
-  fi
-done
-detail "Registered: ${SUBMIT_ALIAS}" "登録しました: ${SUBMIT_ALIAS}"
-
 echo ""
 echo "================================================================"
 echo " Setup complete!"
@@ -194,7 +141,6 @@ echo "  - OpenCode:  $(command -v opencode 2>/dev/null || echo "${HOME}/.opencod
 echo "  - Wrangler:  $(command -v wrangler 2>/dev/null || echo 'installed')"
 echo "  - cloudflared: $(cloudflared --version 2>/dev/null || echo 'installed')"
 echo "  - ckan-open-data MCP (remote /mcp): ${CKAN_MCP_REMOTE_URL}"
-echo "  - submit (作品提出): opencode で /submit（予備: ターミナルで submit）"
 echo ""
 echo ">>> Close this terminal, then open a new terminal <<<"
 echo ">>> このターミナルを閉じて、新しいターミナルを開いてください <<<"

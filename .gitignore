@@ -1,4 +1,4 @@
-# ---- 秘密情報・認証情報（コミットしない・提出にも含めない） ----
+# ---- 秘密情報・認証情報（コミットしない） ----
 .env
 .env.*
 .dev.vars
@@ -9,7 +9,7 @@ auth.json
 *.p12
 
 # opencode のプロジェクト設定（API キーなどが入ることがある）
-# ※ .opencode/ 全体は無視しない（/submit コマンドなど配布物が入っているため）
+# ※ .opencode/ 全体は無視しない（/save コマンドなど配布物が入っているため）
 opencode.json
 opencode.jsonc
 .opencode/auth.json
@@ -19,9 +19,6 @@ opencode.jsonc
 node_modules/
 .wrangler/
 dist/
-
-# ---- 提出の予備手段で作られるアーカイブ ----
-submission-*.tar.gz
 
 # ---- OS・エディタ ----
 .DS_Store
